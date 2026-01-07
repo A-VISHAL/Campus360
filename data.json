@@ -1,0 +1,51 @@
+{
+  "locations": [
+    { "name": "Library", "type": "Academic", "zone": "Central", "lat": 25.243, "lng": 86.985 },
+
+    { "name": "CSE Block", "type": "Academic", "zone": "Academic", "lat": 25.241, "lng": 86.982 },
+    { "name": "AIML Block", "type": "Academic", "zone": "Academic", "lat": 25.242, "lng": 86.981 },
+    { "name": "AIDS Block", "type": "Academic", "zone": "Academic", "lat": 25.244, "lng": 86.983 },
+
+    { "name": "Hostel 1", "type": "Residential", "zone": "Hostel", "lat": 25.240, "lng": 86.980 },
+    { "name": "Hostel 2", "type": "Residential", "zone": "Hostel", "lat": 25.239, "lng": 86.979 },
+    { "name": "Hostel 3", "type": "Residential", "zone": "Hostel", "lat": 25.238, "lng": 86.978 },
+    { "name": "Hostel 4", "type": "Residential", "zone": "Hostel", "lat": 25.237, "lng": 86.977 },
+    { "name": "Hostel 5", "type": "Residential", "zone": "Hostel", "lat": 25.236, "lng": 86.976 },
+    { "name": "Hostel 6", "type": "Residential", "zone": "Hostel", "lat": 25.235, "lng": 86.975 },
+
+    { "name": "Canteen Main", "type": "Food", "zone": "Central", "lat": 25.242, "lng": 86.984 },
+    { "name": "Canteen Inner", "type": "Food", "zone": "Central", "lat": 25.241, "lng": 86.984 },
+
+    { "name": "AOT Inner", "type": "Academic", "zone": "Central", "lat": 25.243, "lng": 86.983 },
+    { "name": "AOT Outer", "type": "Academic", "zone": "Central", "lat": 25.244, "lng": 86.982 },
+
+    { "name": "Main Ground", "type": "Sports", "zone": "Sports", "lat": 25.245, "lng": 86.980 }
+  ],
+
+  "labs": [
+    { "name": "CSE Programming Lab", "block": "CSE Block", "floor": 1 },
+    { "name": "AI Lab", "block": "AIML Block", "floor": 2 },
+    { "name": "Data Science Lab", "block": "AIDS Block", "floor": 3 },
+    { "name": "IoT Lab", "block": "AIML Block", "floor": 1 },
+    { "name": "Networks Lab", "block": "CSE Block", "floor": 2 }
+
+  ],
+    "events": [
+    {
+      "name": "TechSprint Hackathon",
+      "date": "2026-01-08",
+      "time": "10:00 AM",
+      "location": "AOT Inner",
+      "type": "Technical"
+    },
+    {
+      "name": "Cultural Fest",
+      "date": "2026-01-12",
+      "time": "6:00 PM",
+      "location": "Main Ground",
+      "type": "Cultural"
+    }
+  ]
+  
+
+}

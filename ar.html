@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Campus360 – AR Navigation</title>
+
+  <!-- A-Frame + AR.js -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+
+  <style>
+    body { margin: 0; overflow: hidden; font-family: Arial; }
+    #ui {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.65);
+      color: white;
+      padding: 10px 16px;
+      border-radius: 12px;
+      z-index: 999;
+      text-align: center;
+    }
+    select { padding: 6px; }
+  </style>
+</head>
+
+<body>
+
+<div id="ui">
+  <b>🧭 AR Campus Navigation</b><br>
+  <select id="destination"></select>
+  <div id="status">Waiting for GPS…</div>
+</div>
+
+<a-scene
+  embedded
+  vr-mode-ui="enabled: false"
+  arjs="sourceType: webcam; debugUIEnabled: false;"
+>
+
+  <!-- CAMERA (AR ROOT) -->
+  <a-entity camera gps-camera rotation-reader>
+
+    <!-- AR ARROW (ATTACHED TO CAMERA) -->
+    <a-cone
+      id="arrow"
+      position="0 -0.5 -2"
+      radius-bottom="0.25"
+      height="0.7"
+      color="yellow"
+      rotation="-90 0 0">
+    </a-cone>
+
+  </a-entity>
+
+</a-scene>
+
+<script>
+let locations = [];
+let target = null;
+let reached = false;
+const arrow = document.getElementById("arrow");
+
+// Load dataset (same as VR)
+fetch("data.json")
+  .then(res => res.json())
+  .then(data => {
+    locations = data.locations;
+    populate();
+  });
+
+function populate() {
+  const select = document.getElementById("destination");
+  locations.forEach(loc => {
+    const opt = document.createElement("option");
+    opt.value = loc.name;
+    opt.textContent = loc.name;
+    select.appendChild(opt);
+  });
+
+  select.onchange = () => {
+    target = locations.find(l => l.name === select.value);
+    reached = false;
+    arrow.setAttribute("color", "yellow");
+    document.getElementById("status").innerText =
+      "Navigating to " + target.name;
+  };
+
+  target = locations[0];
+}
+
+// Haversine distance
+function distance(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a =
+    Math.sin(dLat/2)**2 +
+    Math.cos(lat1*Math.PI/180) *
+    Math.cos(lat2*Math.PI/180) *
+    Math.sin(dLon/2)**2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+// Live GPS tracking
+navigator.geolocation.watchPosition(pos => {
+  if (!target || reached) return;
+
+  const d = distance(
+    pos.coords.latitude,
+    pos.coords.longitude,
+    target.lat,
+    target.lng
+  );
+
+  if (d < 15) {
+    reached = true;
+    arrow.setAttribute("color", "green");
+    document.getElementById("status").innerText =
+      "🎉 Destination Reached!";
+  } else {
+    document.getElementById("status").innerText =
+      `➡️ Walk forward – ${d.toFixed(1)} meters`;
+  }
+});
+</script>
+
+</body>
+</html>
