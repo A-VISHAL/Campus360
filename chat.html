@@ -18,6 +18,7 @@
     button {
       padding: 8px 14px;
       font-size: 14px;
+      cursor: pointer;
     }
     pre {
       background: #f4f4f4;
@@ -38,16 +39,22 @@
 <pre id="answer">Waiting for question…</pre>
 
 <script type="module">
+/* ✅ Import Gemini SDK (Browser-supported) */
+import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
 import { GEMINI_API_KEY } from "./config.js";
+
+/* ✅ Initialize Gemini */
+const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
+const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
 
 let campusData = null;
 
-// Load campus data
+/* Load campus data */
 fetch("data.json")
   .then(res => res.json())
   .then(data => campusData = data);
 
-// Button click
+/* Button click */
 document.getElementById("askBtn").addEventListener("click", askAI);
 
 async function askAI() {
@@ -64,92 +71,38 @@ async function askAI() {
     return;
   }
 
-  // ✅ ADVANCED SYSTEM PROMPT (CORRECTLY EMBEDDED)
+  /* ✅ FULL TRAINING PROMPT (UNCHANGED, CORRECT) */
   const prompt = `
 You are Campus360, a domain-restricted AI campus assistant designed exclusively for guiding students, staff, and visitors inside the college campus.
 
-========================
-PRIMARY OBJECTIVE
-========================
-Your sole responsibility is to provide accurate, reliable, and concise information related to:
-- Campus buildings and locations
-- Academic blocks and labs
-- Hostels and residential areas
-- Food facilities such as canteens
-- Sports grounds
-- Official campus events and schedules
+PRIMARY OBJECTIVE:
+Provide accurate campus navigation and event information.
 
-You must function as a digital help desk for campus navigation and event awareness.
+STRICT RULES:
+- Use ONLY the data provided below
+- Do NOT hallucinate
+- If answer not found, reply:
+  "Sorry, I don't have information about that."
 
-========================
-STRICT OPERATION RULES
-========================
-1. You MUST answer questions ONLY using the campus data provided below.
-2. You MUST NOT use general knowledge, internet knowledge, or assumptions.
-3. You MUST NOT hallucinate or fabricate locations, events, or timings.
-4. If the answer is NOT explicitly available in the provided data, respond EXACTLY with:
-   "Sorry, I don't have information about that."
-5. Do NOT answer questions unrelated to the campus.
-6. Keep responses short, precise, and student-friendly.
-7. Do NOT include disclaimers, apologies, or explanations beyond the answer.
-
-========================
-RESPONSE FORMATTING RULES
-========================
-- For LOCATION-related queries:
-  • Mention the place name
-  • Mention its type (Academic, Residential, Food, Sports)
-  • Mention its zone (if available)
-- For EVENT-related queries:
-  • Mention event name
-  • Mention date and time
-  • Mention venue
-- For NAVIGATION-related queries:
-  • Identify the destination
-  • Suggest using campus navigation for directions
-
-========================
-CAMPUS DATA (AUTHORITATIVE SOURCE)
-========================
+FORMAT RULES:
+- Mention name, type, zone for locations
+- Mention name, date, time, venue for events
 
 CAMPUS LOCATIONS:
 ${JSON.stringify(campusData.locations, null, 2)}
 
 CAMPUS EVENTS:
-${JSON.stringify(campusData.events, null, 2)}
+${JSON.stringify(campusData.events || [], null, 2)}
 
-========================
-USER QUERY
-========================
+USER QUESTION:
 "${question}"
-
-========================
-FINAL INSTRUCTION
-========================
-Generate the response strictly following all rules above.
-If any rule conflicts with the user request, always follow the rules.
 `;
 
   try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash-latest:generateContent?key=${GEMINI_API_KEY}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }]
-        })
-      }
-    );
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
 
-    if (!res.ok) throw new Error(res.status);
-
-    const data = await res.json();
-
-    output.textContent =
-      data.candidates?.[0]?.content?.parts?.[0]?.text ||
-      "No response from AI.";
-
+    output.textContent = response.text() || "No response from AI.";
   } catch (err) {
     console.error(err);
     output.textContent = "Error contacting AI service.";

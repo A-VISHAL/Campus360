@@ -36,16 +36,64 @@
       "date": "2026-01-08",
       "time": "10:00 AM",
       "location": "AOT Inner",
-      "type": "Technical"
+      "type": "Technical",
+      "description": "24-hour coding challenge for developers."
+    },
+    {
+      "name": "Robotics Workshop",
+      "date": "2026-01-09",
+      "time": "11:30 AM",
+      "location": "AIML Block",
+      "type": "Technical",
+      "description": "Hands-on session with Arduino and sensor kits."
+    },
+    {
+      "name": "Inter-Hostel Cricket",
+      "date": "2026-01-10",
+      "time": "08:00 AM",
+      "location": "Main Ground",
+      "type": "Sports",
+      "description": "Final match between Hostel 1 and Hostel 4."
+    },
+    {
+      "name": "Guest Lecture: Future of AI",
+      "date": "2026-01-11",
+      "time": "02:00 PM",
+      "location": "AIDS Block",
+      "type": "Academic",
+      "description": "Talk by industry experts on Generative AI trends."
     },
     {
       "name": "Cultural Fest",
       "date": "2026-01-12",
-      "time": "6:00 PM",
+      "time": "06:00 PM",
       "location": "Main Ground",
-      "type": "Cultural"
+      "type": "Cultural",
+      "description": "Annual night of music, dance, and drama."
+    },
+    {
+      "name": "Placement Drive: Google",
+      "date": "2026-01-15",
+      "time": "09:00 AM",
+      "location": "AOT Outer",
+      "type": "Career",
+      "description": "Recruitment session for final year students."
+    },
+    {
+      "name": "Poetry Slam",
+      "date": "2026-01-16",
+      "time": "04:30 PM",
+      "location": "Canteen Main",
+      "type": "Cultural",
+      "description": "Unplugged evening for campus writers and poets."
+    },
+    {
+      "name": "Cyber Security Seminar",
+      "date": "2026-01-18",
+      "time": "10:30 AM",
+      "location": "CSE Block",
+      "type": "Technical",
+      "description": "Learning the basics of ethical hacking."
     }
   ]
-  
-
 }

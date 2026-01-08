@@ -3,129 +3,151 @@
 <head>
   <meta charset="utf-8">
   <title>Campus360 – AR Navigation</title>
-
-  <!-- A-Frame + AR.js -->
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
 
   <style>
-    body { margin: 0; overflow: hidden; font-family: Arial; }
+    body { margin: 0; overflow: hidden; font-family: 'Segoe UI', sans-serif; }
     #ui {
       position: fixed;
-      top: 10px;
+      top: 20px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(0,0,0,0.65);
+      background: rgba(0,0,0,0.85);
       color: white;
-      padding: 10px 16px;
-      border-radius: 12px;
+      padding: 15px;
+      border-radius: 20px;
       z-index: 999;
       text-align: center;
+      width: 85%;
+      border: 1px solid #4A90E2;
     }
-    select { padding: 6px; }
+    select { padding: 10px; width: 100%; border-radius: 8px; font-size: 16px; }
+    #status { margin-top: 10px; font-size: 18px; color: #00E676; }
+    /* Calibration helper */
+    #calibrate {
+      position: fixed;
+      bottom: 20px;
+      width: 100%;
+      text-align: center;
+      color: white;
+      text-shadow: 1px 1px 2px black;
+      z-index: 1000;
+      font-size: 12px;
+    }
   </style>
 </head>
 
 <body>
 
 <div id="ui">
-  <b>🧭 AR Campus Navigation</b><br>
-  <select id="destination"></select>
-  <div id="status">Waiting for GPS…</div>
+  <select id="destination"><option>Select Destination...</option></select>
+  <div id="status">Waiting for GPS...</div>
 </div>
+
+<div id="calibrate">Tip: Move phone in a ∞ shape to calibrate compass</div>
 
 <a-scene
   embedded
   vr-mode-ui="enabled: false"
   arjs="sourceType: webcam; debugUIEnabled: false;"
 >
-
-  <!-- CAMERA (AR ROOT) -->
   <a-entity camera gps-camera rotation-reader>
-
-    <!-- AR ARROW (ATTACHED TO CAMERA) -->
-    <a-cone
-      id="arrow"
-      position="0 -0.5 -2"
-      radius-bottom="0.25"
-      height="0.7"
-      color="yellow"
-      rotation="-90 0 0">
-    </a-cone>
-
+    <a-entity id="arrow-pivot" position="0 0 -1.5">
+        <a-cone
+          id="arrow"
+          radius-bottom="0.15"
+          height="0.5"
+          color="yellow"
+          rotation="90 0 0">
+        </a-cone>
+    </a-entity>
   </a-entity>
-
 </a-scene>
 
 <script>
 let locations = [];
 let target = null;
-let reached = false;
-const arrow = document.getElementById("arrow");
+const arrowPivot = document.getElementById("arrow-pivot");
+const arrowEl = document.getElementById("arrow");
+const status = document.getElementById("status");
 
-// Load dataset (same as VR)
+// 1. Fetch Data
 fetch("data.json")
   .then(res => res.json())
   .then(data => {
     locations = data.locations;
-    populate();
+    const select = document.getElementById("destination");
+    locations.forEach(loc => {
+      const opt = document.createElement("option");
+      opt.value = loc.name;
+      opt.textContent = loc.name;
+      select.appendChild(opt);
+    });
+    
+    select.onchange = () => {
+      target = locations.find(l => l.name === select.value);
+      status.innerText = "Finding " + target.name + "...";
+    };
   });
 
-function populate() {
-  const select = document.getElementById("destination");
-  locations.forEach(loc => {
-    const opt = document.createElement("option");
-    opt.value = loc.name;
-    opt.textContent = loc.name;
-    select.appendChild(opt);
-  });
-
-  select.onchange = () => {
-    target = locations.find(l => l.name === select.value);
-    reached = false;
-    arrow.setAttribute("color", "yellow");
-    document.getElementById("status").innerText =
-      "Navigating to " + target.name;
-  };
-
-  target = locations[0];
+// 2. Math: Bearing between two GPS points
+function getBearing(lat1, lon1, lat2, lon2) {
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const y = Math.sin(dLon) * Math.cos(lat2 * Math.PI / 180);
+  const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+            Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos(dLon);
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
 }
 
-// Haversine distance
-function distance(lat1, lon1, lat2, lon2) {
+// 3. Math: Distance
+function getDistance(lat1, lon1, lat2, lon2) {
   const R = 6371000;
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLon = (lon2 - lon1) * Math.PI / 180;
-  const a =
-    Math.sin(dLat/2)**2 +
-    Math.cos(lat1*Math.PI/180) *
-    Math.cos(lat2*Math.PI/180) *
-    Math.sin(dLon/2)**2;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLon/2)**2;
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
 
-// Live GPS tracking
+// 4. GPS and Orientation Logic
 navigator.geolocation.watchPosition(pos => {
-  if (!target || reached) return;
+  if (!target) return;
 
-  const d = distance(
-    pos.coords.latitude,
-    pos.coords.longitude,
-    target.lat,
-    target.lng
-  );
+  const uLat = pos.coords.latitude;
+  const uLon = pos.coords.longitude;
+  
+  const dist = getDistance(uLat, uLon, target.lat, target.lng);
+  const targetBearing = getBearing(uLat, uLon, target.lat, target.lng);
 
-  if (d < 15) {
-    reached = true;
-    arrow.setAttribute("color", "green");
-    document.getElementById("status").innerText =
-      "🎉 Destination Reached!";
-  } else {
-    document.getElementById("status").innerText =
-      `➡️ Walk forward – ${d.toFixed(1)} meters`;
-  }
-});
+  // Use the phone's built-in compass to rotate the arrow
+  window.addEventListener('deviceorientation', (e) => {
+    // webkitCompassHeading is for iOS, alpha is for Android
+    let heading = e.webkitCompassHeading || (360 - e.alpha);
+    
+    if (heading) {
+      // The arrow rotation = Destination Angle - Where I'm looking
+      // We add 180 because the A-Frame cone points 'up' by default
+      const finalRotation = targetBearing - heading;
+      arrowPivot.setAttribute('rotation', `0 0 ${-finalRotation}`);
+      
+      // Visual feedback: Change color if we are facing the right way
+      const diff = Math.abs(finalRotation) % 360;
+      if (diff < 15 || diff > 345) {
+        arrowEl.setAttribute('color', '#00E676'); // Green: Correct direction
+        status.innerText = `GO STRAIGHT (${dist.toFixed(1)}m)`;
+      } else {
+        arrowEl.setAttribute('color', 'yellow'); // Yellow: Keep turning
+        status.innerText = `${dist.toFixed(1)} meters away`;
+      }
+    }
+  }, { once: false });
+
+  if (dist < 10) status.innerText = "🚩 YOU ARRIVED!";
+  
+}, err => {
+  status.innerText = "Enable GPS to navigate";
+}, { enableHighAccuracy: true });
+
 </script>
-
 </body>
 </html>

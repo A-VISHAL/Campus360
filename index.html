@@ -1,19 +1,132 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>Campus360</title>
+  <meta charset="UTF-8" />
+  <title>Campus360 – Smart Campus Assistant</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <style>
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      color: #ffffff;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .container {
+      width: 90%;
+      max-width: 900px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 30px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+      text-align: center;
+    }
+
+    h1 {
+      margin-bottom: 10px;
+      font-size: 2.4rem;
+    }
+
+    p.subtitle {
+      margin-top: 0;
+      margin-bottom: 30px;
+      color: #d0e6ff;
+      font-size: 1.1rem;
+    }
+
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 20px;
+      margin-top: 20px;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 25px 20px;
+      text-decoration: none;
+      color: #ffffff;
+      transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 12px 25px rgba(0,0,0,0.35);
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .icon {
+      font-size: 2.5rem;
+      margin-bottom: 12px;
+    }
+
+    .card h3 {
+      margin: 10px 0 8px;
+      font-size: 1.3rem;
+    }
+
+    .card p {
+      font-size: 0.95rem;
+      color: #e0f2ff;
+      margin: 0;
+    }
+
+    footer {
+      margin-top: 30px;
+      font-size: 0.9rem;
+      color: #cfe7ff;
+    }
+
+    @media (max-width: 480px) {
+      h1 {
+        font-size: 1.9rem;
+      }
+    }
+  </style>
 </head>
+
 <body>
-  <h1>🏫 Campus360 – Smart Campus Assistant</h1>
+  <div class="container">
+    <h1>🏫 Campus360</h1>
+    <p class="subtitle">
+      AI-powered Smart Campus Assistant for Navigation, Exploration & Planning
+    </p>
 
-  <ul>
-    <li><a href="chat.html">🤖 AI Campus Assistant</a></li>
-    <li><a href="ar.html">🧭 AR Navigation</a></li>
-    <li><a href="vr.html">🥽 VR Campus Explorer</a></li>
-    <li><a href="map.html">🗺️ Smart Campus Navigation</a></li>
+    <div class="features">
+      <a href="chat.html" class="card">
+        <div class="icon">🤖</div>
+        <h3>AI Campus Assistant</h3>
+        <p>Ask questions about locations, events, and campus facilities.</p>
+      </a>
 
-  </ul>
+      <a href="map.html" class="card">
+        <div class="icon">🗺️</div>
+        <h3>Smart Navigation</h3>
+        <p>Real-time campus routes with live location tracking.</p>
+      </a>
 
-  <p>Powered by AI, AR & VR</p>
+      <a href="ar.html" class="card">
+        <div class="icon">🧭</div>
+        <h3>AR Navigation</h3>
+        <p>Last-mile guidance using AR arrows near destinations.</p>
+      </a>
+
+      <a href="vr.html" class="card">
+        <div class="icon">🥽</div>
+        <h3>VR Campus Explorer</h3>
+        <p>Virtually explore the campus before visiting.</p>
+      </a>
+    </div>
+
+    <footer>
+      Powered by AI • AR • VR • Smart Navigation
+    </footer>
+  </div>
 </body>
 </html>
