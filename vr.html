@@ -7,13 +7,14 @@
 </head>
 
 <body>
-<a-scene background="color: #DCEEFF">
+<a-scene background="color: #87CEEB" fog="type: linear; color: #87CEEB; far: 200; near: 0">
 
-  <a-sky color="#CFE9FF"></a-sky>
-  <a-plane rotation="-90 0 0" width="1000" height="1000" color="#9BD18B"></a-plane>
+  <a-sky color="#87CEEB"></a-sky>
+  <a-plane rotation="-90 0 0" width="1000" height="1000" color="#7CB342" repeat="10 10"></a-plane>
 
-  <a-light type="ambient" intensity="0.7"></a-light>
-  <a-light type="directional" position="10 20 10" intensity="0.9"></a-light>
+  <a-light type="ambient" intensity="0.8"></a-light>
+  <a-light type="directional" position="10 30 10" intensity="1.2" cast-shadow="true"></a-light>
+  <a-light type="hemisphere" color="#87CEEB" groundColor="#7CB342" intensity="0.5"></a-light>
 
   <a-entity id="rig" position="0 0 20">
     <a-camera wasd-controls="enabled: false" look-controls>
@@ -21,8 +22,7 @@
     </a-camera>
   </a-entity>
 
-  <a-plane position="0 0.01 -20" rotation="-90 0 0" width="180" height="6" color="#555"></a-plane>
-  <a-plane position="-40 0.01 0" rotation="-90 90 0" width="180" height="6" color="#555"></a-plane>
+  <!-- Roads will be created dynamically with curves -->
 
 </a-scene>
 
@@ -32,78 +32,645 @@ fetch("data.json")
   .then(res => res.json())
   .then(data => buildCampus(data));
 
+// Helper function to create a building with roof, windows, and details
+function createBuilding(x, z, width, depth, height, color, name, scene) {
+  // Main building body
+  const building = document.createElement("a-box");
+  building.setAttribute("position", `${x} ${height/2} ${z}`);
+  building.setAttribute("width", width);
+  building.setAttribute("depth", depth);
+  building.setAttribute("height", height);
+  building.setAttribute("color", color);
+  building.setAttribute("shadow", "cast: true; receive: true");
+  building.setAttribute("roughness", "0.8");
+  building.setAttribute("metalness", "0.1");
+  
+  // Roof (pyramid/triangular roof)
+  const roof = document.createElement("a-cone");
+  roof.setAttribute("position", `${x} ${height + 1.5} ${z}`);
+  roof.setAttribute("radius-bottom", Math.max(width, depth) * 0.7);
+  roof.setAttribute("radius-top", "0.1");
+  roof.setAttribute("height", "3");
+  roof.setAttribute("color", "#8B4513");
+  roof.setAttribute("rotation", "0 45 0");
+  roof.setAttribute("shadow", "cast: true");
+  
+  // Windows (multiple on each side)
+  const windowColor = "#FFD700";
+  const windowSize = 0.8;
+  const windowSpacing = 2.5;
+  
+  // Front windows
+  for (let i = -1; i <= 1; i++) {
+    const window1 = document.createElement("a-box");
+    window1.setAttribute("position", `${x + i * windowSpacing} ${height * 0.6} ${z + depth/2 + 0.1}`);
+    window1.setAttribute("width", windowSize);
+    window1.setAttribute("height", windowSize);
+    window1.setAttribute("depth", "0.2");
+    window1.setAttribute("color", windowColor);
+    scene.appendChild(window1);
+  }
+  
+  // Side windows
+  for (let i = -1; i <= 1; i++) {
+    const window2 = document.createElement("a-box");
+    window2.setAttribute("position", `${x + width/2 + 0.1} ${height * 0.6} ${z + i * windowSpacing}`);
+    window2.setAttribute("width", "0.2");
+    window2.setAttribute("height", windowSize);
+    window2.setAttribute("depth", windowSize);
+    window2.setAttribute("color", windowColor);
+    scene.appendChild(window2);
+  }
+  
+  // Door
+  const door = document.createElement("a-box");
+  door.setAttribute("position", `${x} ${height * 0.25} ${z + depth/2 + 0.1}`);
+  door.setAttribute("width", "1.5");
+  door.setAttribute("height", "2.5");
+  door.setAttribute("depth", "0.2");
+  door.setAttribute("color", "#654321");
+  scene.appendChild(door);
+  
+  // Building label
+  const label = document.createElement("a-text");
+  label.setAttribute("value", name);
+  label.setAttribute("position", `${x} ${height + 4} ${z}`);
+  label.setAttribute("align", "center");
+  label.setAttribute("color", "#000");
+  label.setAttribute("width", "12");
+  label.setAttribute("background-color", "#FFF");
+  label.setAttribute("padding", "0.2");
+  
+  building.addEventListener("click", () => { alert(`Information about ${name}`); });
+  
+  scene.appendChild(building);
+  scene.appendChild(roof);
+  scene.appendChild(label);
+  
+  return building;
+}
+
+// Helper function to create curved road segments
+function createCurvedRoad(startX, startZ, endX, endZ, width, scene, controlX, controlZ) {
+  const segments = 20;
+  const roadColor = "#555";
+  
+  for (let i = 0; i < segments; i++) {
+    const t = i / segments;
+    const tNext = (i + 1) / segments;
+    
+    // Quadratic Bezier curve for smooth turns
+    const x1 = (1 - t) * (1 - t) * startX + 2 * (1 - t) * t * controlX + t * t * endX;
+    const z1 = (1 - t) * (1 - t) * startZ + 2 * (1 - t) * t * controlZ + t * t * endZ;
+    const x2 = (1 - tNext) * (1 - tNext) * startX + 2 * (1 - tNext) * tNext * controlX + tNext * tNext * endX;
+    const z2 = (1 - tNext) * (1 - tNext) * startZ + 2 * (1 - tNext) * tNext * controlZ + tNext * tNext * endZ;
+    
+    const midX = (x1 + x2) / 2;
+    const midZ = (z1 + z2) / 2;
+    const length = Math.sqrt((x2 - x1) ** 2 + (z2 - z1) ** 2);
+    const angle = Math.atan2(z2 - z1, x2 - x1) * 180 / Math.PI;
+    
+    const roadSegment = document.createElement("a-box");
+    roadSegment.setAttribute("position", `${midX} 0.02 ${midZ}`);
+    roadSegment.setAttribute("rotation", `-90 0 ${angle}`);
+    roadSegment.setAttribute("width", length);
+    roadSegment.setAttribute("height", "0.1");
+    roadSegment.setAttribute("depth", width);
+    roadSegment.setAttribute("color", roadColor);
+    roadSegment.setAttribute("roughness", "0.9");
+    scene.appendChild(roadSegment);
+    
+    // Road markings (center line)
+    if (i % 3 === 0) {
+      const marking = document.createElement("a-box");
+      marking.setAttribute("position", `${midX} 0.03 ${midZ}`);
+      marking.setAttribute("rotation", `-90 0 ${angle}`);
+      marking.setAttribute("width", length * 0.8);
+      marking.setAttribute("height", "0.11");
+      marking.setAttribute("depth", "0.2");
+      marking.setAttribute("color", "#FFD700");
+      scene.appendChild(marking);
+    }
+  }
+}
+
+// Helper function to create straight road
+function createStraightRoad(startX, startZ, endX, endZ, width, scene) {
+  const length = Math.sqrt((endX - startX) ** 2 + (endZ - startZ) ** 2);
+  const angle = Math.atan2(endZ - startZ, endX - startX) * 180 / Math.PI;
+  const midX = (startX + endX) / 2;
+  const midZ = (startZ + endZ) / 2;
+  
+  const road = document.createElement("a-box");
+  road.setAttribute("position", `${midX} 0.02 ${midZ}`);
+  road.setAttribute("rotation", `-90 0 ${angle}`);
+  road.setAttribute("width", length);
+  road.setAttribute("height", "0.1");
+  road.setAttribute("depth", width);
+  road.setAttribute("color", "#333");
+  road.setAttribute("roughness", "0.9");
+  scene.appendChild(road);
+  
+  // Center line markings
+  const segments = Math.floor(length / 3);
+  for (let i = 0; i < segments; i++) {
+    const t = (i + 0.5) / segments;
+    const markX = startX + (endX - startX) * t;
+    const markZ = startZ + (endZ - startZ) * t;
+    const marking = document.createElement("a-box");
+    marking.setAttribute("position", `${markX} 0.03 ${markZ}`);
+    marking.setAttribute("rotation", `-90 0 ${angle}`);
+    marking.setAttribute("width", "2");
+    marking.setAttribute("height", "0.11");
+    marking.setAttribute("depth", "0.3");
+    marking.setAttribute("color", "#FFD700");
+    scene.appendChild(marking);
+  }
+  
+  // Sidewalks
+  const sidewalkWidth = 1.5;
+  const sidewalk1 = document.createElement("a-box");
+  sidewalk1.setAttribute("position", `${midX} 0.025 ${midZ}`);
+  sidewalk1.setAttribute("rotation", `-90 0 ${angle}`);
+  sidewalk1.setAttribute("width", length);
+  sidewalk1.setAttribute("height", "0.12");
+  sidewalk1.setAttribute("depth", sidewalkWidth);
+  sidewalk1.setAttribute("color", "#888");
+  sidewalk1.setAttribute("position", `${midX} 0.025 ${midZ}`);
+  const offset1 = (width/2 + sidewalkWidth/2) * Math.cos((angle + 90) * Math.PI / 180);
+  const offset2 = (width/2 + sidewalkWidth/2) * Math.sin((angle + 90) * Math.PI / 180);
+  sidewalk1.setAttribute("position", `${midX + offset1} 0.025 ${midZ + offset2}`);
+  scene.appendChild(sidewalk1);
+  
+  const sidewalk2 = document.createElement("a-box");
+  sidewalk2.setAttribute("rotation", `-90 0 ${angle}`);
+  sidewalk2.setAttribute("width", length);
+  sidewalk2.setAttribute("height", "0.12");
+  sidewalk2.setAttribute("depth", sidewalkWidth);
+  sidewalk2.setAttribute("color", "#888");
+  const offset3 = (width/2 + sidewalkWidth/2) * Math.cos((angle - 90) * Math.PI / 180);
+  const offset4 = (width/2 + sidewalkWidth/2) * Math.sin((angle - 90) * Math.PI / 180);
+  sidewalk2.setAttribute("position", `${midX + offset3} 0.025 ${midZ + offset4}`);
+  scene.appendChild(sidewalk2);
+}
+
+// Helper function to create road under construction
+function createRoadUnderConstruction(startX, startZ, endX, endZ, width, scene) {
+  const length = Math.sqrt((endX - startX) ** 2 + (endZ - startZ) ** 2);
+  const angle = Math.atan2(endZ - startZ, endX - startX) * 180 / Math.PI;
+  const midX = (startX + endX) / 2;
+  const midZ = (startZ + endZ) / 2;
+  
+  // Dirt/gravel road base
+  const road = document.createElement("a-box");
+  road.setAttribute("position", `${midX} 0.01 ${midZ}`);
+  road.setAttribute("rotation", `-90 0 ${angle}`);
+  road.setAttribute("width", length);
+  road.setAttribute("height", "0.08");
+  road.setAttribute("depth", width);
+  road.setAttribute("color", "#8B7355");
+  road.setAttribute("roughness", "1.0");
+  scene.appendChild(road);
+  
+  // Construction barriers
+  const barrierCount = Math.floor(length / 8);
+  for (let i = 0; i < barrierCount; i++) {
+    const t = (i + 0.5) / barrierCount;
+    const barX = startX + (endX - startX) * t;
+    const barZ = startZ + (endZ - startZ) * t;
+    
+    // Orange barrier
+    const barrier = document.createElement("a-box");
+    barrier.setAttribute("position", `${barX} 0.5 ${barZ}`);
+    barrier.setAttribute("rotation", `0 ${angle + 90} 0`);
+    barrier.setAttribute("width", "1");
+    barrier.setAttribute("height", "1");
+    barrier.setAttribute("depth", "0.2");
+    barrier.setAttribute("color", "#FF6600");
+    scene.appendChild(barrier);
+    
+    // Warning sign
+    const sign = document.createElement("a-box");
+    sign.setAttribute("position", `${barX} 1.2 ${barZ}`);
+    sign.setAttribute("rotation", `0 ${angle} 0`);
+    sign.setAttribute("width", "0.1");
+    sign.setAttribute("height", "0.8");
+    sign.setAttribute("depth", "0.6");
+    sign.setAttribute("color", "#FFD700");
+    scene.appendChild(sign);
+  }
+  
+  // Construction equipment (cone)
+  for (let i = 0; i < barrierCount; i++) {
+    const t = i / barrierCount;
+    const coneX = startX + (endX - startX) * t;
+    const coneZ = startZ + (endZ - startZ) * t;
+    const offset = 2;
+    const offsetX = offset * Math.cos((angle + 90) * Math.PI / 180);
+    const offsetZ = offset * Math.sin((angle + 90) * Math.PI / 180);
+    
+    const cone = document.createElement("a-cone");
+    cone.setAttribute("position", `${coneX + offsetX} 0.3 ${coneZ + offsetZ}`);
+    cone.setAttribute("radius-bottom", "0.3");
+    cone.setAttribute("radius-top", "0.05");
+    cone.setAttribute("height", "0.6");
+    cone.setAttribute("color", "#FF6600");
+    scene.appendChild(cone);
+  }
+}
+
+// Helper function to create building under construction
+function createBuildingUnderConstruction(x, z, width, depth, plannedHeight, name, scene) {
+  // Foundation/base
+  const foundation = document.createElement("a-box");
+  foundation.setAttribute("position", `${x} 0.5 ${z}`);
+  foundation.setAttribute("width", width);
+  foundation.setAttribute("depth", depth);
+  foundation.setAttribute("height", "1");
+  foundation.setAttribute("color", "#666");
+  scene.appendChild(foundation);
+  
+  // Steel frame (partial construction)
+  const frameHeight = plannedHeight * 0.6;
+  for (let i = 0; i < 4; i++) {
+    const cornerX = x + (i % 2 === 0 ? -width/2 : width/2);
+    const cornerZ = z + (i < 2 ? -depth/2 : depth/2);
+    const beam = document.createElement("a-box");
+    beam.setAttribute("position", `${cornerX} ${frameHeight/2} ${cornerZ}`);
+    beam.setAttribute("width", "0.3");
+    beam.setAttribute("depth", "0.3");
+    beam.setAttribute("height", frameHeight);
+    beam.setAttribute("color", "#888");
+    scene.appendChild(beam);
+  }
+  
+  // Construction crane
+  const crane = document.createElement("a-box");
+  crane.setAttribute("position", `${x + width/2 + 3} ${frameHeight + 5} ${z}`);
+  crane.setAttribute("width", "0.5");
+  crane.setAttribute("depth", "0.5");
+  crane.setAttribute("height", frameHeight + 10);
+  crane.setAttribute("color", "#FF6600");
+  scene.appendChild(crane);
+  
+  // Construction sign
+  const sign = document.createElement("a-text");
+  sign.setAttribute("value", `${name}\n(Under Construction)`);
+  sign.setAttribute("position", `${x} ${frameHeight + 2} ${z}`);
+  sign.setAttribute("align", "center");
+  sign.setAttribute("color", "#FF6600");
+  sign.setAttribute("width", "10");
+  sign.setAttribute("background-color", "#FFF");
+  sign.setAttribute("padding", "0.3");
+  scene.appendChild(sign);
+  
+  // Construction barriers around
+  const barriers = [
+    [x - width/2 - 1, z], [x + width/2 + 1, z],
+    [x, z - depth/2 - 1], [x, z + depth/2 + 1]
+  ];
+  barriers.forEach(([bx, bz]) => {
+    const barrier = document.createElement("a-box");
+    barrier.setAttribute("position", `${bx} 0.5 ${bz}`);
+    barrier.setAttribute("width", "1");
+    barrier.setAttribute("height", "1");
+    barrier.setAttribute("depth", "0.2");
+    barrier.setAttribute("color", "#FF6600");
+    scene.appendChild(barrier);
+  });
+}
+
 function buildCampus(data) {
   const scene = document.querySelector("a-scene");
+  
+  // Create comprehensive road network
+  // Main entrance road (North-South)
+  createStraightRoad(-80, -60, -80, 60, 10, scene);
+  
+  // East-West main road
+  createStraightRoad(-100, 0, 80, 0, 10, scene);
+  
+  // Academic zone roads
+  createStraightRoad(-60, -40, 20, -40, 8, scene);
+  createStraightRoad(-60, -20, 20, -20, 8, scene);
+  
+  // Residential zone road
+  createStraightRoad(-80, 40, -20, 40, 8, scene);
+  
+  // Central connecting road
+  createStraightRoad(-40, -60, -40, 60, 8, scene);
+  
+  // Road under construction
+  createRoadUnderConstruction(30, -60, 30, 60, 8, scene);
+  
+  // Academic blocks - SPREAD OUT MORE (realistic distances)
   const academicBlocks = data.locations.filter(l => l.type === "Academic");
+  const academicPositions = [
+    {x: -70, z: -30, name: "Library"},
+    {x: -50, z: -30, name: "CSE Block"},
+    {x: -30, z: -30, name: "AIML Block"},
+    {x: -10, z: -30, name: "AIDS Block"},
+    {x: 10, z: -30, name: "AOT Inner"},
+    {x: 30, z: -30, name: "AOT Outer"}
+  ];
+  
   academicBlocks.forEach((block, i) => {
-    const x = -30 + i * 15;
-    const z = -10;
+    const pos = academicPositions[i] || {x: -70 + i * 20, z: -30};
+    const height = 7 + Math.random() * 3;
+    const width = 10 + Math.random() * 3;
+    const depth = 10 + Math.random() * 3;
+    createBuilding(pos.x, pos.z, width, depth, height, "#4A90E2", block.name, scene);
+  });
+  
+  // Add more academic buildings
+  createBuilding(-50, -10, 12, 12, 8, "#4A90E2", "ECE Block", scene);
+  createBuilding(-10, -10, 12, 12, 8, "#4A90E2", "ME Block", scene);
+  createBuilding(30, -10, 12, 12, 8, "#4A90E2", "CE Block", scene);
+  
+  // Building under construction
+  createBuildingUnderConstruction(50, -30, 12, 12, 10, "New Lab Block", scene);
+
+  // Residential buildings (hostels) - SPREAD OUT MORE
+  const hostels = data.locations.filter(l => l.type === "Residential");
+  hostels.forEach((hostel, i) => {
+    const x = -70 + i * 15; // More spacing
+    const z = 50; // Further away
+    const height = 12;
+    const width = 8;
+    const depth = 8;
+    
+    // Main building
     const building = document.createElement("a-box");
-    building.setAttribute("position", `${x} 3 ${z}`);
-    building.setAttribute("width", "8");
-    building.setAttribute("depth", "8");
-    building.setAttribute("height", "6");
-    building.setAttribute("color", "#4A90E2");
-    building.setAttribute("shadow", true);
+    building.setAttribute("position", `${x} ${height/2} ${z}`);
+    building.setAttribute("width", width);
+    building.setAttribute("depth", depth);
+    building.setAttribute("height", height);
+    building.setAttribute("color", "#F5A623");
+    building.setAttribute("shadow", "cast: true; receive: true");
+    building.setAttribute("roughness", "0.8");
+    
+    // Flat roof
+    const roof = document.createElement("a-box");
+    roof.setAttribute("position", `${x} ${height + 0.5} ${z}`);
+    roof.setAttribute("width", width + 0.5);
+    roof.setAttribute("depth", depth + 0.5);
+    roof.setAttribute("height", "1");
+    roof.setAttribute("color", "#8B4513");
+    roof.setAttribute("shadow", "cast: true");
+    
+    // Multiple floors with windows
+    for (let floor = 1; floor <= 3; floor++) {
+      const floorY = (floor - 1) * 3.5 + 2;
+      // Windows on each floor
+      for (let w = -1; w <= 1; w++) {
+        const window = document.createElement("a-box");
+        window.setAttribute("position", `${x + w * 2} ${floorY} ${z + depth/2 + 0.1}`);
+        window.setAttribute("width", "0.6");
+        window.setAttribute("height", "1.2");
+        window.setAttribute("depth", "0.2");
+        window.setAttribute("color", "#FFD700");
+        scene.appendChild(window);
+      }
+    }
+    
+    // Main entrance
+    const door = document.createElement("a-box");
+    door.setAttribute("position", `${x} ${height * 0.15} ${z + depth/2 + 0.1}`);
+    door.setAttribute("width", "1.8");
+    door.setAttribute("height", "3");
+    door.setAttribute("depth", "0.2");
+    door.setAttribute("color", "#654321");
+    scene.appendChild(door);
+    
     const label = document.createElement("a-text");
-    label.setAttribute("value", block.name);
-    label.setAttribute("position", `${x} 6.8 ${z}`);
+    label.setAttribute("value", hostel.name);
+    label.setAttribute("position", `${x} ${height + 3} ${z}`);
     label.setAttribute("align", "center");
     label.setAttribute("color", "#000");
     label.setAttribute("width", "10");
-    building.addEventListener("click", () => { alert(`Labs inside ${block.name}`); });
+    label.setAttribute("background-color", "#FFF");
+    label.setAttribute("padding", "0.2");
+    
     scene.appendChild(building);
+    scene.appendChild(roof);
     scene.appendChild(label);
   });
 
-  const hostels = data.locations.filter(l => l.type === "Residential");
-  hostels.forEach((hostel, i) => {
-    const x = -40 + i * 12;
-    const z = 30;
-    const building = document.createElement("a-box");
-    building.setAttribute("position", `${x} 6 ${z}`);
-    building.setAttribute("width", "6");
-    building.setAttribute("depth", "6");
-    building.setAttribute("height", "12");
-    building.setAttribute("color", "#F5A623");
+  // Food places - MORE CANTEENS, SPREAD OUT
+  const food = data.locations.filter(l => l.type === "Food");
+  const canteenPositions = [
+    {x: -40, z: -50, name: "Canteen Main"},
+    {x: 0, z: -50, name: "Canteen Inner"},
+    {x: -60, z: 0, name: "North Canteen"},
+    {x: 20, z: 0, name: "East Canteen"},
+    {x: -40, z: 20, name: "Central Canteen"}
+  ];
+  
+  food.forEach((c, i) => {
+    const pos = canteenPositions[i] || {x: 25, z: -10 + i * 12};
+    const radius = 5;
+    const height = 5;
+    
+    const x = pos.x;
+    const z = pos.z;
+    
+    // Main cylindrical building
+    const building = document.createElement("a-cylinder");
+    building.setAttribute("position", `${x} ${height/2} ${z}`);
+    building.setAttribute("radius", radius);
+    building.setAttribute("height", height);
+    building.setAttribute("color", "#D0021B");
+    building.setAttribute("shadow", "cast: true; receive: true");
+    building.setAttribute("roughness", "0.7");
+    
+    // Dome roof
+    const dome = document.createElement("a-sphere");
+    dome.setAttribute("position", `${x} ${height + 2} ${z}`);
+    dome.setAttribute("radius", radius * 0.9);
+    dome.setAttribute("segments-width", "16");
+    dome.setAttribute("segments-height", "8");
+    dome.setAttribute("color", "#8B0000");
+    dome.setAttribute("rotation", "0 0 0");
+    dome.setAttribute("scale", "1 0.6 1");
+    dome.setAttribute("shadow", "cast: true");
+    
+    // Windows around the building
+    for (let angle = 0; angle < 360; angle += 45) {
+      const rad = angle * Math.PI / 180;
+      const windowX = x + Math.cos(rad) * (radius - 0.2);
+      const windowZ = z + Math.sin(rad) * (radius - 0.2);
+      const window = document.createElement("a-box");
+      window.setAttribute("position", `${windowX} ${height * 0.6} ${windowZ}`);
+      window.setAttribute("width", "0.8");
+      window.setAttribute("height", "0.8");
+      window.setAttribute("depth", "0.2");
+      window.setAttribute("color", "#FFD700");
+      window.setAttribute("rotation", `0 ${angle} 0`);
+      scene.appendChild(window);
+    }
+    
+    // Entrance
+    const door = document.createElement("a-box");
+    door.setAttribute("position", `${x + radius - 0.2} ${height * 0.25} ${z}`);
+    door.setAttribute("width", "0.2");
+    door.setAttribute("height", "2");
+    door.setAttribute("depth", "1.5");
+    door.setAttribute("color", "#654321");
+    scene.appendChild(door);
+    
     const label = document.createElement("a-text");
-    label.setAttribute("value", hostel.name);
-    label.setAttribute("position", `${x} 13 ${z}`);
+    label.setAttribute("value", pos.name || c.name);
+    label.setAttribute("position", `${x} ${height + 5} ${z}`);
     label.setAttribute("align", "center");
     label.setAttribute("color", "#000");
+    label.setAttribute("width", "10");
+    label.setAttribute("background-color", "#FFF");
+    label.setAttribute("padding", "0.2");
+    
     scene.appendChild(building);
+    scene.appendChild(dome);
     scene.appendChild(label);
   });
-
-  const food = data.locations.filter(l => l.type === "Food");
-  food.forEach((c, i) => {
-    const x = 25;
-    const z = -10 + i * 12;
+  
+  // Helper function for canteen
+  function createCanteen(x, z, radius, height, name, scene) {
     const building = document.createElement("a-cylinder");
-    building.setAttribute("position", `${x} 2 ${z}`);
-    building.setAttribute("radius", "4");
-    building.setAttribute("height", "4");
+    building.setAttribute("position", `${x} ${height/2} ${z}`);
+    building.setAttribute("radius", radius);
+    building.setAttribute("height", height);
     building.setAttribute("color", "#D0021B");
+    building.setAttribute("shadow", "cast: true; receive: true");
+    
+    const dome = document.createElement("a-sphere");
+    dome.setAttribute("position", `${x} ${height + 2} ${z}`);
+    dome.setAttribute("radius", radius * 0.9);
+    dome.setAttribute("scale", "1 0.6 1");
+    dome.setAttribute("color", "#8B0000");
+    scene.appendChild(dome);
+    
     const label = document.createElement("a-text");
-    label.setAttribute("value", c.name);
-    label.setAttribute("position", `${x} 5 ${z}`);
+    label.setAttribute("value", name);
+    label.setAttribute("position", `${x} ${height + 5} ${z}`);
     label.setAttribute("align", "center");
+    label.setAttribute("color", "#000");
+    label.setAttribute("width", "10");
+    label.setAttribute("background-color", "#FFF");
     scene.appendChild(building);
     scene.appendChild(label);
-  });
+  }
 
+  // Sports ground - moved and larger
   const ground = document.createElement("a-plane");
-  ground.setAttribute("position", "40 0.02 25");
+  ground.setAttribute("position", "60 0.02 0");
   ground.setAttribute("rotation", "-90 0 0");
-  ground.setAttribute("width", "30");
-  ground.setAttribute("height", "20");
+  ground.setAttribute("width", "40");
+  ground.setAttribute("height", "30");
   ground.setAttribute("color", "#5CB85C");
+  ground.setAttribute("roughness", "0.9");
+  
+  // Ground markings (sports field lines)
+  const line1 = document.createElement("a-box");
+  line1.setAttribute("position", "60 0.03 0");
+  line1.setAttribute("rotation", "-90 0 0");
+  line1.setAttribute("width", "40");
+  line1.setAttribute("height", "0.05");
+  line1.setAttribute("depth", "0.2");
+  line1.setAttribute("color", "#FFFFFF");
+  scene.appendChild(line1);
+  
+  const line2 = document.createElement("a-box");
+  line2.setAttribute("position", "60 0.03 0");
+  line2.setAttribute("rotation", "-90 90 0");
+  line2.setAttribute("width", "30");
+  line2.setAttribute("height", "0.05");
+  line2.setAttribute("depth", "0.2");
+  line2.setAttribute("color", "#FFFFFF");
+  scene.appendChild(line2);
+  
+  // Center circle
+  const centerCircle = document.createElement("a-torus");
+  centerCircle.setAttribute("position", "60 0.03 0");
+  centerCircle.setAttribute("rotation", "-90 0 0");
+  centerCircle.setAttribute("radius", "4");
+  centerCircle.setAttribute("radius-tubular", "0.1");
+  centerCircle.setAttribute("color", "#FFFFFF");
+  scene.appendChild(centerCircle);
+  
   const gLabel = document.createElement("a-text");
   gLabel.setAttribute("value", "Main Ground");
-  gLabel.setAttribute("position", "40 0.5 25");
+  gLabel.setAttribute("position", "60 0.5 0");
   gLabel.setAttribute("align", "center");
+  gLabel.setAttribute("color", "#000");
+  gLabel.setAttribute("width", "12");
+  gLabel.setAttribute("background-color", "#FFF");
+  gLabel.setAttribute("padding", "0.2");
   scene.appendChild(ground);
   scene.appendChild(gLabel);
+  
+  // Add parking lots
+  createParkingLot(-90, -50, 15, 20, scene);
+  createParkingLot(50, -50, 15, 20, scene);
+  createParkingLot(-90, 50, 15, 20, scene);
+  
+  function createParkingLot(x, z, width, depth, scene) {
+    const lot = document.createElement("a-plane");
+    lot.setAttribute("position", `${x} 0.01 ${z}`);
+    lot.setAttribute("rotation", "-90 0 0");
+    lot.setAttribute("width", width);
+    lot.setAttribute("height", depth);
+    lot.setAttribute("color", "#555");
+    scene.appendChild(lot);
+    
+    // Parking lines
+    for (let i = 0; i < 4; i++) {
+      const line = document.createElement("a-box");
+      line.setAttribute("position", `${x - width/2 + (i + 0.5) * width/4} 0.02 ${z}`);
+      line.setAttribute("rotation", "-90 0 0");
+      line.setAttribute("width", "0.1");
+      line.setAttribute("height", "0.03");
+      line.setAttribute("depth", depth * 0.8);
+      line.setAttribute("color", "#FFD700");
+      scene.appendChild(line);
+    }
+  }
+  
+  // Add admin building
+  createBuilding(-80, 0, 15, 15, 10, "#8B4513", "Admin Block", scene);
+  
+  // Add auditorium
+  createBuilding(0, -50, 20, 15, 8, "#654321", "Auditorium", scene);
+  
+  // Add more buildings under construction
+  createBuildingUnderConstruction(50, 20, 12, 12, 10, "New Hostel Block", scene);
+  createBuildingUnderConstruction(-20, 20, 15, 15, 12, "Research Center", scene);
+  
+  // Add many more trees for realistic campus
+  for (let i = 0; i < 50; i++) {
+    const treeX = -100 + Math.random() * 200;
+    const treeZ = -80 + Math.random() * 160;
+    // Skip if too close to buildings or roads
+    if ((Math.abs(treeX + 80) < 10 && Math.abs(treeZ) < 10) || // Main road
+        (Math.abs(treeX) < 80 && Math.abs(treeZ + 40) < 10) || // Academic zone
+        (Math.abs(treeX) < 80 && Math.abs(treeZ - 40) < 10) || // Residential zone
+        (Math.abs(treeX - 60) < 20 && Math.abs(treeZ) < 15)) continue; // Sports ground
+    
+    // Tree trunk
+    const trunk = document.createElement("a-cylinder");
+    trunk.setAttribute("position", `${treeX} 1.5 ${treeZ}`);
+    trunk.setAttribute("radius", "0.3");
+    trunk.setAttribute("height", "3");
+    trunk.setAttribute("color", "#8B4513");
+    scene.appendChild(trunk);
+    
+    // Tree top
+    const top = document.createElement("a-cone");
+    top.setAttribute("position", `${treeX} 4 ${treeZ}`);
+    top.setAttribute("radius-bottom", "2");
+    top.setAttribute("radius-top", "0.1");
+    top.setAttribute("height", "3");
+    top.setAttribute("color", "#228B22");
+    scene.appendChild(top);
+  }
 }
 
 // --- NEW FEATURE: GPS MOVEMENT LOGIC ---

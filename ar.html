@@ -2,6 +2,7 @@
 <html>
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Campus360 – AR Navigation</title>
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
@@ -24,6 +25,33 @@
     }
     select { padding: 10px; width: 100%; border-radius: 8px; font-size: 16px; }
     #status { margin-top: 10px; font-size: 18px; color: #00E676; }
+    #camera-permission {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.9);
+      color: white;
+      padding: 20px;
+      border-radius: 15px;
+      z-index: 1001;
+      text-align: center;
+      max-width: 80%;
+      display: none;
+    }
+    #camera-permission.show {
+      display: block;
+    }
+    #camera-permission button {
+      margin-top: 15px;
+      padding: 12px 24px;
+      background: #4A90E2;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+    }
     /* Calibration helper */
     #calibrate {
       position: fixed;
@@ -47,20 +75,76 @@
 
 <div id="calibrate">Tip: Move phone in a ∞ shape to calibrate compass</div>
 
+<div id="camera-permission">
+  <h3>📷 Camera Permission Required</h3>
+  <p>AR navigation needs access to your camera to work.</p>
+  <button onclick="requestCameraPermission()">Allow Camera Access</button>
+</div>
+
 <a-scene
   embedded
   vr-mode-ui="enabled: false"
-  arjs="sourceType: webcam; debugUIEnabled: false;"
+  arjs="sourceType: webcam; 
+        videoTexture: true; 
+        debugUIEnabled: false;
+        detectionMode: mono;
+        maxDetectionRate: 60;
+        cameraParametersUrl: https://raw.githack.com/AR-js-org/AR.js/master/data/data/camera_para.dat;
+        matrixCodeType: 3x3;"
+  renderer="logarithmicDepthBuffer: true; colorManagement: true; sortObjects: true;"
 >
-  <a-entity camera gps-camera rotation-reader>
-    <a-entity id="arrow-pivot" position="0 0 -1.5">
+  <a-entity camera 
+            gps-camera 
+            rotation-reader
+            look-controls="enabled: false">
+    <a-entity id="arrow-container" position="0 -0.3 -2.5">
+      <a-entity id="arrow-pivot" rotation="0 0 0">
+        <!-- Main arrow body - pointing forward (along Z axis) -->
+        <!-- Arrow shaft (cylinder pointing forward) -->
+        <a-cylinder
+          id="arrow-shaft"
+          radius="0.12"
+          height="1.0"
+          color="yellow"
+          rotation="90 0 0"
+          position="0 0 0.5">
+        </a-cylinder>
+        <!-- Large arrow head (cone pointing forward) -->
         <a-cone
           id="arrow"
-          radius-bottom="0.15"
-          height="0.5"
+          radius-bottom="0.35"
+          radius-top="0.05"
+          height="0.9"
           color="yellow"
-          rotation="90 0 0">
+          rotation="0 0 0"
+          position="0 0 1.0">
         </a-cone>
+        <!-- Bright red tip at the front -->
+        <a-sphere
+          id="arrow-tip"
+          radius="0.15"
+          color="red"
+          position="0 0 1.45">
+        </a-sphere>
+        <!-- Directional indicator - small arrow on top -->
+        <a-cone
+          id="arrow-indicator"
+          radius-bottom="0.2"
+          radius-top="0.02"
+          height="0.4"
+          color="red"
+          rotation="0 0 0"
+          position="0 0.3 1.0">
+        </a-cone>
+        <!-- Glow effect -->
+        <a-sphere
+          id="arrow-glow"
+          radius="0.4"
+          color="yellow"
+          opacity="0.2"
+          position="0 0 1.0">
+        </a-sphere>
+      </a-entity>
     </a-entity>
   </a-entity>
 </a-scene>
@@ -68,9 +152,46 @@
 <script>
 let locations = [];
 let target = null;
+let currentHeading = 0;
+let userLat = null;
+let userLon = null;
 const arrowPivot = document.getElementById("arrow-pivot");
 const arrowEl = document.getElementById("arrow");
+const arrowShaft = document.getElementById("arrow-shaft");
+const arrowTip = document.getElementById("arrow-tip");
+const arrowIndicator = document.getElementById("arrow-indicator");
+const arrowGlow = document.getElementById("arrow-glow");
 const status = document.getElementById("status");
+
+// Request camera permission on mobile (global function for onclick)
+window.requestCameraPermission = async function() {
+  const permissionDiv = document.getElementById("camera-permission");
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ 
+      video: { 
+        facingMode: 'environment', // Use back camera on mobile
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
+      } 
+    });
+    // Stop the stream - we just needed permission
+    stream.getTracks().forEach(track => track.stop());
+    permissionDiv.classList.remove("show");
+    status.innerText = "Camera access granted. Select a destination.";
+  } catch (err) {
+    permissionDiv.classList.add("show");
+    status.innerText = "Please allow camera access to use AR navigation.";
+    console.error("Camera permission error:", err);
+  }
+}
+
+// Request camera permission when page loads
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+  // Small delay to let AR.js initialize
+  setTimeout(() => {
+    requestCameraPermission();
+  }, 1000);
+}
 
 // 1. Fetch Data
 fetch("data.json")
@@ -86,8 +207,27 @@ fetch("data.json")
     });
     
     select.onchange = () => {
+      if (select.value === "Select Destination...") {
+        target = null;
+        arrowEl.setAttribute('visible', 'false');
+        arrowShaft.setAttribute('visible', 'false');
+        arrowTip.setAttribute('visible', 'false');
+        arrowIndicator.setAttribute('visible', 'false');
+        arrowGlow.setAttribute('visible', 'false');
+        status.innerText = "Select a destination";
+        return;
+      }
       target = locations.find(l => l.name === select.value);
-      status.innerText = "Finding " + target.name + "...";
+      if (target) {
+        status.innerText = "Finding " + target.name + "...";
+        arrowEl.setAttribute('visible', 'true');
+        arrowShaft.setAttribute('visible', 'true');
+        arrowTip.setAttribute('visible', 'true');
+        arrowIndicator.setAttribute('visible', 'true');
+        arrowGlow.setAttribute('visible', 'true');
+        // Trigger arrow update
+        updateArrow();
+      }
     };
   });
 
@@ -109,44 +249,130 @@ function getDistance(lat1, lon1, lat2, lon2) {
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
 
-// 4. GPS and Orientation Logic
-navigator.geolocation.watchPosition(pos => {
-  if (!target) return;
-
-  const uLat = pos.coords.latitude;
-  const uLon = pos.coords.longitude;
+// 4. Device Orientation - Get compass heading
+function handleOrientation(e) {
+  // Get device heading (compass direction)
+  // iOS uses webkitCompassHeading, Android uses alpha
+  if (e.webkitCompassHeading !== undefined) {
+    currentHeading = e.webkitCompassHeading;
+  } else if (e.alpha !== undefined) {
+    // Android: alpha is 0-360, but needs adjustment
+    currentHeading = (360 - e.alpha) % 360;
+  }
   
-  const dist = getDistance(uLat, uLon, target.lat, target.lng);
-  const targetBearing = getBearing(uLat, uLon, target.lat, target.lng);
+  updateArrow();
+}
 
-  // Use the phone's built-in compass to rotate the arrow
-  window.addEventListener('deviceorientation', (e) => {
-    // webkitCompassHeading is for iOS, alpha is for Android
-    let heading = e.webkitCompassHeading || (360 - e.alpha);
+// Request permission for device orientation
+if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+  // iOS 13+ requires permission
+  document.addEventListener('click', () => {
+    DeviceOrientationEvent.requestPermission()
+      .then(response => {
+        if (response === 'granted') {
+          window.addEventListener('deviceorientation', handleOrientation);
+        }
+      });
+  }, { once: true });
+} else {
+  // Android and older iOS
+  window.addEventListener('deviceorientation', handleOrientation);
+}
+
+// 5. Update arrow direction based on user position and heading
+function updateArrow() {
+  if (!target || userLat === null || userLon === null) return;
+  
+  const dist = getDistance(userLat, userLon, target.lat, target.lng);
+  const targetBearing = getBearing(userLat, userLon, target.lat, target.lng);
+  
+  // Calculate the angle difference between where user is facing and destination
+  // targetBearing is the direction to the destination (0-360 degrees, 0 = North)
+  // currentHeading is where the user is facing (0-360 degrees, 0 = North)
+  // angleDiff tells us how much to rotate left/right
+  let angleDiff = targetBearing - currentHeading;
+  
+  // Normalize angle to -180 to 180 range
+  if (angleDiff > 180) angleDiff -= 360;
+  if (angleDiff < -180) angleDiff += 360;
+  
+  // Rotate the arrow around the Y axis (vertical) to point toward destination
+  // In A-Frame, Y rotation: positive = clockwise (right), negative = counter-clockwise (left)
+  // We want the arrow to point in the direction of angleDiff
+  // Since the arrow initially points forward (0 degrees), we rotate it by angleDiff
+  const rotationY = angleDiff;
+  arrowPivot.setAttribute('rotation', `0 ${rotationY} 0`);
+  
+  console.log(`Bearing: ${targetBearing.toFixed(1)}°, Heading: ${currentHeading.toFixed(1)}°, Diff: ${angleDiff.toFixed(1)}°, Rot: ${rotationY.toFixed(1)}°`);
+  
+  // Add a slight pulse effect to make it more visible when not aligned
+  if (Math.abs(angleDiff) > 10) {
+    // Make arrow more prominent when not aligned
+    const pulse = 1 + Math.sin(Date.now() / 200) * 0.1;
+    arrowEl.setAttribute('scale', `${pulse} ${pulse} ${pulse}`);
+  } else {
+    arrowEl.setAttribute('scale', '1 1 1');
+  }
+  
+  // Update arrow visibility and color based on distance and alignment
+  const absAngleDiff = Math.abs(angleDiff);
+  
+  if (dist < 10) {
+    // Arrived!
+    arrowEl.setAttribute('visible', 'false');
+    arrowShaft.setAttribute('visible', 'false');
+    arrowTip.setAttribute('visible', 'false');
+    arrowIndicator.setAttribute('visible', 'false');
+    arrowGlow.setAttribute('visible', 'false');
+    status.innerText = "🚩 YOU ARRIVED!";
+  } else {
+    arrowEl.setAttribute('visible', 'true');
+    arrowShaft.setAttribute('visible', 'true');
+    arrowTip.setAttribute('visible', 'true');
+    arrowIndicator.setAttribute('visible', 'true');
+    arrowGlow.setAttribute('visible', 'true');
     
-    if (heading) {
-      // The arrow rotation = Destination Angle - Where I'm looking
-      // We add 180 because the A-Frame cone points 'up' by default
-      const finalRotation = targetBearing - heading;
-      arrowPivot.setAttribute('rotation', `0 0 ${-finalRotation}`);
-      
-      // Visual feedback: Change color if we are facing the right way
-      const diff = Math.abs(finalRotation) % 360;
-      if (diff < 15 || diff > 345) {
-        arrowEl.setAttribute('color', '#00E676'); // Green: Correct direction
-        status.innerText = `GO STRAIGHT (${dist.toFixed(1)}m)`;
-      } else {
-        arrowEl.setAttribute('color', 'yellow'); // Yellow: Keep turning
-        status.innerText = `${dist.toFixed(1)} meters away`;
-      }
+    // Visual feedback: Green when facing the right direction
+    if (absAngleDiff < 20 || absAngleDiff > 340) {
+      arrowEl.setAttribute('color', '#00E676'); // Green: Correct direction
+      arrowShaft.setAttribute('color', '#00E676');
+      arrowTip.setAttribute('color', '#00E676');
+      arrowIndicator.setAttribute('color', '#00E676');
+      arrowGlow.setAttribute('color', '#00E676');
+      status.innerText = `GO STRAIGHT → ${dist.toFixed(1)}m`;
+    } else {
+      arrowEl.setAttribute('color', '#FFD700'); // Gold: Need to turn
+      arrowShaft.setAttribute('color', '#FFD700');
+      arrowTip.setAttribute('color', '#FF4500'); // Orange-red tip
+      arrowIndicator.setAttribute('color', '#FF4500');
+      arrowGlow.setAttribute('color', '#FFD700');
+      const direction = angleDiff > 0 ? 'RIGHT' : 'LEFT';
+      status.innerText = `Turn ${direction} → ${dist.toFixed(1)}m away`;
     }
-  }, { once: false });
+  }
+}
 
-  if (dist < 10) status.innerText = "🚩 YOU ARRIVED!";
+// 6. GPS tracking - Update user position continuously
+navigator.geolocation.watchPosition(pos => {
+  if (!target) {
+    status.innerText = "Select a destination to navigate";
+    return;
+  }
+
+  userLat = pos.coords.latitude;
+  userLon = pos.coords.longitude;
+  
+  // Update arrow whenever position changes
+  updateArrow();
   
 }, err => {
   status.innerText = "Enable GPS to navigate";
-}, { enableHighAccuracy: true });
+  console.error("GPS Error:", err);
+}, { 
+  enableHighAccuracy: true,
+  timeout: 5000,
+  maximumAge: 0
+});
 
 </script>
 </body>
